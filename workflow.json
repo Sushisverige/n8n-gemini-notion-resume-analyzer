@@ -1,0 +1,104 @@
+{
+  "nodes": [
+    {
+      "parameters": {
+        "formTitle": "【デモ】履歴書分析フォーム",
+        "formFields": {
+          "values": [
+            {
+              "fieldName": "text",
+              "fieldLabel": "履歴書テキスト（テスト用：りんごさんのデータを入力してください）",
+              "fieldType": "textarea",
+              "requiredField": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.4,
+      "position": [0, 0],
+      "id": "form-trigger-id",
+      "name": "On form submission"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=あなたは人事担当です。以下の履歴書テキストを分析し、JSON形式のみを出力してください。\n\n履歴書:\n{{ $json.text }}\n\n出力フォーマット:\n{\n  \"name\": \"氏名\",\n  \"skills\": [\"スキル1\", \"スキル2\"],\n  \"rank\": \"S\", \n  \"summary\": \"要約\",\n  \"email_draft\": \"不採用メール文面\"\n}",
+        "batching": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.8,
+      "position": [208, 0],
+      "id": "llm-chain-id",
+      "name": "Basic LLM Chain"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [208, 160],
+      "id": "gemini-model-id",
+      "name": "Google Gemini Chat Model",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "YOUR_GEMINI_CREDENTIAL_ID",
+          "name": "Google Gemini API Key"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "databasePage",
+        "databaseId": {
+          "__rl": true,
+          "value": "YOUR_NOTION_DATABASE_ID",
+          "mode": "list"
+        },
+        "propertiesUi": {
+          "propertyValues": [
+            {
+              "key": "名前|title",
+              "title": "={{ JSON.parse($json.text.replace(/```json|```/g, \"\")).name }}"
+            },
+            {
+              "key": "スキル|multi_select",
+              "multiSelectValue": "={{ JSON.parse($json.text.replace(/```json|```/g, \"\")).skills.map(s => s.replace(/,/g, \" \")) }}"
+            },
+            {
+              "key": "評価|select",
+              "selectValue": "={{ JSON.parse($json.text.replace(/```json|```/g, \"\")).rank }}"
+            },
+            {
+              "key": "要約|rich_text",
+              "textContent": "={{ JSON.parse($json.text.replace(/```json|```/g, \"\")).summary }}"
+            },
+            {
+              "key": "メール下書き|rich_text",
+              "textContent": "={{ JSON.parse($json.text.replace(/```json|```/g, \"\")).email_draft }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.notion",
+      "typeVersion": 2.2,
+      "position": [560, 0],
+      "id": "notion-node-id",
+      "name": "Create a database page",
+      "credentials": {
+        "notionApi": {
+          "id": "YOUR_NOTION_CREDENTIAL_ID",
+          "name": "Notion API Key"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "On form submission": { "main": [[{ "node": "Basic LLM Chain", "type": "main", "index": 0 }]] },
+    "Basic LLM Chain": { "main": [[{ "node": "Create a database page", "type": "main", "index": 0 }]] },
+    "Google Gemini Chat Model": { "ai_languageModel": [[{ "node": "Basic LLM Chain", "type": "ai_languageModel", "index": 0 }]] }
+  }
+}
